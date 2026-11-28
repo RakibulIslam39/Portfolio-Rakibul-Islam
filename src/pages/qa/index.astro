@@ -92,7 +92,7 @@ const ring = (r: number, v: number) => {
         </div>
       </article>
 
-      <article class="card visit" data-visit>
+      <article class="card surface visit" data-visit>
         <h3 class="card__label">Your visit</h3>
         <p class="visit__big"><strong data-visit-total>–</strong><span>ms</span></p>
         <p class="card__meta" data-visit-where>to load this page in your browser</p>
@@ -104,7 +104,7 @@ const ring = (r: number, v: number) => {
         </ul>
       </article>
 
-      <article class="card vitals" data-vitals>
+      <article class="card surface vitals" data-vitals>
         <h3 class="card__label">How it feels (for you)</h3>
         <ul class="vitals__list">
           <li data-vital="lcp"><span><strong>Loads</strong> main content on screen</span><em>–</em></li>
@@ -116,7 +116,7 @@ const ring = (r: number, v: number) => {
     </section>
 
     <section class="live" aria-label="Live status">
-      <article class="card" data-live-ci>
+      <article class="card surface" data-live-ci>
         <h2 class="card__label">Latest CI run <span class="live__tag">Live</span></h2>
         <p class="ci-status" data-ci-state="unknown">
           <span class="ci-status__dot" aria-hidden="true"></span>
@@ -124,7 +124,7 @@ const ring = (r: number, v: number) => {
         </p>
         <p class="card__meta" data-ci-meta>Live status appears on the deployed site.</p>
       </article>
-      <article class="card" data-live-stats>
+      <article class="card surface wash-accent" data-live-stats>
         <h2 class="card__label">Visitors <span class="live__tag">Live</span></h2>
         <dl class="stats" data-stats hidden>
           <div><dt>Last 24 hours</dt><dd data-stat="today">–</dd></div>
@@ -138,19 +138,19 @@ const ring = (r: number, v: number) => {
     <section class="summary" aria-labelledby="tests-h">
       <h2 id="tests-h" class="section-h">Tests</h2>
       <div class="summary__grid">
-        <article class="card card--big">
+        <article class="card card--big surface wash-pass">
           <h3 class="card__label">Result</h3>
           <p class="big"><strong data-qa-passed>{t.passed}</strong> / {ran} passed <span class="big__rate">({passRate}%)</span></p>
           <p class="card__meta">
             {t.failed} failed · {t.flaky} flaky · {t.skipped} skipped on purpose
           </p>
         </article>
-        <article class="card">
+        <article class="card surface">
           <h3 class="card__label">Duration</h3>
           <p class="big"><strong>{minutes}m {String(seconds).padStart(2, '0')}s</strong></p>
           <p class="card__meta">{t.files.length} spec files</p>
         </article>
-        <article class="card">
+        <article class="card surface">
           <h3 class="card__label">Browser setups</h3>
           <ul class="chips">{t.projects.map((p) => <li class="pill">{p}</li>)}</ul>
         </article>
@@ -428,7 +428,7 @@ const ring = (r: number, v: number) => {
     padding: 22px var(--tile-pad);
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
   }
   .qa__source {
     margin-top: 14px !important;
@@ -545,7 +545,7 @@ const ring = (r: number, v: number) => {
     overflow-x: auto;
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
   }
   table {
     width: 100%;

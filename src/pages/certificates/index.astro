@@ -24,7 +24,7 @@ const issuers = [...new Set(certs.map((c) => c.issuer))];
     <ul class="certs">
       {
         certs.map((c, i) => (
-          <li class="cert" data-cert>
+          <li class:list={['cert', 'surface', c.issuer === 'Udemy' ? 'wash-lilac' : 'wash-amber']} data-cert>
             <a class="cert__img" href={c.image} target="_blank" rel="noopener">
               <img
                 src={c.thumb}
@@ -78,7 +78,7 @@ const issuers = [...new Set(certs.map((c) => c.issuer))];
     flex-direction: column;
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
     overflow: hidden;
   }
   .cert__img {

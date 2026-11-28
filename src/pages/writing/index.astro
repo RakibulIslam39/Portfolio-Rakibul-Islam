@@ -46,7 +46,7 @@ const ext = (p: (typeof posts)[number]) => (p.data.url ? { target: '_blank', rel
     <div class="wr-grid">
       {
         latest && (
-          <a class="featured" href={href(latest)} {...ext(latest)} data-post data-cat={slugify(latest.data.category)}>
+          <a class="featured surface surface--lift" href={href(latest)} {...ext(latest)} data-post data-cat={slugify(latest.data.category)}>
             <span class="featured__meta">
               Latest · {latest.data.category} · {minutes(latest)} min read
               {latest.data.source && <span class="source">on {latest.data.source} ↗</span>}
@@ -64,7 +64,7 @@ const ext = (p: (typeof posts)[number]) => (p.data.url ? { target: '_blank', rel
         </blockquote>
         <figcaption>From the FlexStock post</figcaption>
       </figure>
-      <a class="wr-follow" href={site.links.medium} target="_blank" rel="noopener">
+      <a class="wr-follow surface surface--lift" href={site.links.medium} target="_blank" rel="noopener">
         <AppIcon name="medium" size={44} />
         <span>
           <strong>Follow on Medium</strong>
@@ -197,7 +197,7 @@ const ext = (p: (typeof posts)[number]) => (p.data.url ? { target: '_blank', rel
     padding: var(--tile-pad);
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
     text-decoration: none;
     transition: transform 0.3s var(--ease-arrive);
   }
@@ -221,7 +221,7 @@ const ext = (p: (typeof posts)[number]) => (p.data.url ? { target: '_blank', rel
     padding: 18px var(--tile-pad);
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -255,7 +255,7 @@ const ext = (p: (typeof posts)[number]) => (p.data.url ? { target: '_blank', rel
     padding: var(--tile-pad);
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
     text-decoration: none;
     margin-bottom: var(--gap);
     transition: transform 0.3s var(--ease-arrive);
@@ -294,7 +294,7 @@ const ext = (p: (typeof posts)[number]) => (p.data.url ? { target: '_blank', rel
     padding: 0 var(--tile-pad);
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
   }
   .posts li + li {
     border-top: 1px solid var(--line);

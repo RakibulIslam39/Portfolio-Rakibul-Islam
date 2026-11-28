@@ -122,7 +122,7 @@ const projectSchema = {
           <p class="app__big">{d.hook}</p>
           <p class="app__small">{look.headline}.</p>
         </div>
-        <div class="app__card app__card--plain">
+        <div class="app__card app__card--plain surface">
           <p class="app__eyebrow">Built with</p>
           <ul class="app__stack">
             {
@@ -203,7 +203,7 @@ const projectSchema = {
         {
           others.map((o) => {
             return (
-              <li>
+              <li class="surface">
                 <ProjectIcon id={o.id} size={56} morph />
                 <span class="app__more-text">
                   <strong>{o.data.title}</strong>
@@ -477,7 +477,7 @@ const projectSchema = {
   }
   .app__card--plain {
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
     color: var(--text);
   }
   .app__eyebrow {
@@ -593,7 +593,7 @@ const projectSchema = {
     padding: 14px;
     border-radius: 18px;
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
   }
   .app__more li:hover {
     background: var(--card);

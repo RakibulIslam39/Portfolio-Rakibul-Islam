@@ -308,3 +308,37 @@ html[data-theme-switch]::view-transition-new(root) {
     scroll-margin-top: 24px;
   }
 }
+
+/* Surfaces (Phase 1 on every page): cards share the home tiles' depth. Hovering a .surface card
+ * with a mouse brightens its edge and lifts it with a soft shadow; .surface--lift cards that are
+ * one big link also rise 2 px. Cards read their shadow from --surface (tokens.css). */
+.surface {
+  transition:
+    box-shadow 0.35s var(--ease-arrive),
+    translate 0.35s var(--ease-arrive);
+}
+@media (hover: hover) and (pointer: fine) {
+  .surface:hover {
+    --surface: 0 0 0 1px var(--outline) inset, var(--tile-highlight), 0 18px 40px -24px rgb(0 0 0 / 0.5);
+  }
+  .surface--lift:hover {
+    translate: 0 -2px;
+  }
+}
+.surface--lift:active {
+  scale: 0.99;
+}
+
+/* Colour washes: a soft glow of a meaning colour from a card's top corner. */
+.wash-pass {
+  background-image: radial-gradient(120% 90% at 100% 0%, var(--pass-soft), transparent 60%) !important;
+}
+.wash-accent {
+  background-image: radial-gradient(120% 90% at 100% 0%, var(--accent-soft), transparent 60%) !important;
+}
+.wash-amber {
+  background-image: radial-gradient(120% 90% at 100% 0%, rgb(255 179 64 / 0.16), transparent 60%) !important;
+}
+.wash-lilac {
+  background-image: radial-gradient(120% 90% at 100% 0%, rgb(176 120 255 / 0.16), transparent 60%) !important;
+}

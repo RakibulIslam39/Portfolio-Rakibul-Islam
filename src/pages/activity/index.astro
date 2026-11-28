@@ -49,7 +49,7 @@ const CONTINENTS = [
     </header>
 
     <div class="ac-grid" data-activity data-state="loading" data-loading aria-busy="true">
-      <section class="tile ac-live" aria-labelledby="ac-live-h">
+      <section class="tile surface wash-pass ac-live" aria-labelledby="ac-live-h">
         <h2 id="ac-live-h" class="ac-label"><span class="ac-pulse" aria-hidden="true"></span> Live</h2>
         <p class="ac-hero">
           <strong class="ac-hero__n sk" data-recent>–</strong>
@@ -65,7 +65,7 @@ const CONTINENTS = [
         <p class="ac-off" data-off hidden>Live numbers appear on the deployed site, once Cloudflare Web Analytics is connected.</p>
       </section>
 
-      <section class="tile ac-feels" aria-labelledby="ac-feels-h">
+      <section class="tile surface ac-feels" aria-labelledby="ac-feels-h">
         <h2 id="ac-feels-h" class="ac-label">How it feels</h2>
         <svg class="ac-rings" viewBox="0 0 200 200" role="img" aria-label="Share of visits rated good for loading, responding and staying put" data-rings>
           {
@@ -85,7 +85,7 @@ const CONTINENTS = [
         <p class="ac-foot">Real visits this week. Each ring is the share Google rates good.</p>
       </section>
 
-      <section class="tile ac-visit" aria-labelledby="ac-visit-h" data-visit>
+      <section class="tile surface ac-visit" aria-labelledby="ac-visit-h" data-visit>
         <h2 id="ac-visit-h" class="ac-label">Your visit</h2>
         <p class="ac-stat"><strong data-visit-total>–</strong><span>ms</span></p>
         <p class="ac-sub" data-visit-where>to reach you, from your browser's own timing</p>
@@ -97,7 +97,7 @@ const CONTINENTS = [
         </ul>
       </section>
 
-      <section class="tile ac-ship" aria-labelledby="ac-ship-h" data-build data-loading aria-busy="true">
+      <section class="tile surface wash-accent ac-ship" aria-labelledby="ac-ship-h" data-build data-loading aria-busy="true">
         <h2 id="ac-ship-h" class="ac-label">Last published</h2>
         <p class="ac-timer"><strong class="sk" style="--sk-w: 6ch" data-ago>–</strong> ago.</p>
         <p class="ac-sub" data-commit>&nbsp;</p>
@@ -108,7 +108,7 @@ const CONTINENTS = [
         </dl>
       </section>
 
-      <section class="tile ac-report" aria-labelledby="ac-report-h">
+      <section class="tile surface ac-report" aria-labelledby="ac-report-h">
         <h2 id="ac-report-h" class="ac-label">Report card</h2>
         <ul class="ac-gauges">
           {
@@ -127,7 +127,7 @@ const CONTINENTS = [
         <p class="ac-foot">Google Lighthouse on the homepage, on a phone, from the <a href="/qa/">QA run</a> on every push.</p>
       </section>
 
-      <section class="tile ac-world" aria-labelledby="ac-world-h">
+      <section class="tile surface ac-world" aria-labelledby="ac-world-h">
         <h2 id="ac-world-h" class="ac-label">Around the world</h2>
         <ul class="ac-regions" data-regions>
           {
@@ -143,7 +143,7 @@ const CONTINENTS = [
         <p class="ac-foot">Typical time to load a page, this week.</p>
       </section>
 
-      <section class="tile ac-built" aria-labelledby="ac-built-h" data-build data-loading aria-busy="true">
+      <section class="tile surface ac-built" aria-labelledby="ac-built-h" data-build data-loading aria-busy="true">
         <h2 id="ac-built-h" class="ac-label">How it's built</h2>
         <p class="ac-built__main"><strong class="sk" style="--sk-w: 5ch" data-repo="linesAdded">–</strong> <span>lines written</span></p>
         <dl class="ac-built__facts">
@@ -200,7 +200,7 @@ const CONTINENTS = [
     padding: 22px 24px;
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
     overflow: hidden;
     min-width: 0;
   }

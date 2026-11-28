@@ -158,7 +158,7 @@ const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
     padding: 4px 4px 4px 14px;
     border-radius: 999px;
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
   }
   .cv-actions__label {
     margin-right: 4px;
@@ -170,7 +170,7 @@ const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/,
     padding: clamp(24px, 5vw, 56px);
     border-radius: var(--radius);
     background: var(--tile);
-    box-shadow: 0 0 0 1px var(--tile-edge) inset;
+    box-shadow: var(--surface);
     margin-bottom: 48px;
     font-size: 15px;
     line-height: 1.55;

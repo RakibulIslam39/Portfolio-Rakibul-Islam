@@ -28,6 +28,8 @@
   --glass-blur: rgba(30, 30, 34, 0.8);
   /* A hairline of light along a tile's top edge, as on macOS widgets. */
   --tile-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  /* Every card's edge and depth on every page (global.css .surface brightens it on hover). */
+  --surface: 0 0 0 1px var(--tile-edge) inset, var(--tile-highlight);
 
   --font: 'Mona Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Headings use Mona Sans' width axis for a little more presence. */
@@ -69,5 +71,6 @@
   --accent-soft: rgba(11, 127, 140, 0.16);
   --glass-blur: rgba(255, 255, 255, 0.8);
   --tile-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --surface: 0 0 0 1px var(--tile-edge) inset, var(--tile-highlight);
   --teal: #0e8fa0;
 }
