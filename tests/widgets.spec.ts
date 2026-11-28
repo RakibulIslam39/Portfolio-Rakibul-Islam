@@ -75,8 +75,9 @@ test('CI tile finishes with a success badge', async ({ page }) => {
   await expect(ci.locator('[data-ci-status]')).toHaveText('Success');
 });
 
-test('status card shows the current time in Dhaka', async ({ page }) => {
-  await expect(page.locator('[data-local-time]')).toHaveText(/^\d{2}:\d{2}$/);
+test('the hero says I am open to new roles, and the contact card shows the time in Dhaka', async ({ page }) => {
+  await expect(page.locator('.hero__status')).toContainText('Open to new roles');
+  await expect(page.locator('#contact [data-contact-time]')).toHaveText(/\d{2}:\d{2}/);
 });
 
 test('contact links are correct', async ({ page }) => {
@@ -104,4 +105,12 @@ test('the pointer glow is on for mouse users only', async ({ page, isMobile }) =
   const bento = page.locator('[data-bento]');
   if (isMobile) await expect(bento).not.toHaveAttribute('data-glow');
   else await expect(bento).toHaveAttribute('data-glow', '');
+});
+
+test('the hero ticker names real numbers and moves on to the next one', async ({ page }) => {
+  const ticker = page.locator('[data-ticker]');
+  await expect(ticker).toHaveAttribute('href', '/qa/');
+  await expect(ticker).toContainText('E2E tests guard FlexOrder');
+  const first = await ticker.locator('.ticker__item.is-on').textContent();
+  await expect.poll(async () => ticker.locator('.ticker__item.is-on').textContent(), { timeout: 6000 }).not.toBe(first);
 });

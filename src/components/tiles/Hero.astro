@@ -7,13 +7,35 @@ const ran = qa.tests.total - qa.tests.skipped;
 // A flaky test failed once and then passed on retry, so it counts as passing (the /qa page lists it).
 const passing = qa.tests.passed + (qa.tests.flaky ?? 0);
 const green = qa.tests.failed === 0;
+const avg = (k: 'performance' | 'accessibility') => Math.round(qa.lighthouse.reduce((n, p) => n + p[k], 0) / Math.max(1, qa.lighthouse.length));
+const installs = site.plugins.reduce((n, p) => n + p.installs, 0);
+
+// The signature line under the headline: real numbers only. The first two come from this
+// site's own QA run (only on a deployed build, never from sample data); the last is filled in
+// live from the latest CI run when the API answers.
+const ticks = [
+  ...(!qa.sample && green ? [`✓ ${passing}/${ran} tests · last deploy`] : []),
+  ...(!qa.sample && qa.lighthouse.length ? [`Lighthouse ${avg('performance')} · A11y ${avg('accessibility')}`] : []),
+  `✓ ${site.report.total} E2E tests guard FlexOrder`,
+  `${installs.toLocaleString('en-US')}+ plugin installs tested`,
+];
 ---
 
 <Tile id="hero" size="2x2" area="hero" class="hero">
   <div class="hero__text">
+      <!-- Availability, folded in from the old Status tile: the first thing a recruiter wants to know. -->
+      <p class="hero__status"><span class="dot" aria-hidden="true"></span><strong>{site.status.headline}</strong> <span>{site.status.detail}</span></p>
       <h1>
         <span class="hi">{site.name}</span> is a QA Automation Engineer &amp; SDET in <span class="hi">Dhaka</span>
       </h1>
+      <a class="ticker" href="/qa/" data-ticker>
+        <span class="dot" aria-hidden="true"></span>
+        <span class="ticker__track" aria-hidden="true">
+          {ticks.map((t, i) => <span class:list={['ticker__item', { 'is-on': i === 0 }]}>{t}</span>)}
+        </span>
+        <span class="sr-only">{ticks.join('. ')}.</span>
+        <span class="ticker__go">QA report<span aria-hidden="true"> →</span></span>
+      </a>
       <div class="hero__copy">
         {site.intro.map((p) => <p>{p}</p>)}
         <p class="hero__tagline">{site.tagline}</p>
@@ -21,13 +43,6 @@ const green = qa.tests.failed === 0;
       <div class="hero__cta">
         <a class="btn btn--primary" href={`mailto:${site.email}?subject=${encodeURIComponent('Hello Rakibul (via your portfolio)')}`}>Email me</a>
         <a class="btn" href="/Rakibul-Islam-CV.pdf" download>Download CV</a>
-        {
-          !qa.sample && green && (
-            <a class="pill hero__qa" href="/qa/">
-              <span class="dot" aria-hidden="true" /> This site: {passing}/{ran} tests passing
-            </a>
-          )
-        }
       </div>
   </div>
 </Tile>
@@ -71,11 +86,110 @@ const green = qa.tests.failed === 0;
     align-items: center;
     gap: 10px;
   }
-  .hero__qa {
-    min-height: var(--tap);
-    text-decoration: none;
+  .hero__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
   }
-  .hero__qa:hover {
+  .hero__status strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+  /* The ticker: one fact at a time, styled like a macOS status line. */
+  .ticker {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+    min-height: var(--tap);
+    padding: 0 6px 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    font: 500 13.5px/1 var(--font-mono);
+    text-decoration: none;
+    transition: border-color 0.2s;
+  }
+  .ticker:hover {
     border-color: var(--pass);
   }
+  .ticker__track {
+    display: grid;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .ticker__item {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.25s var(--ease-arrive), transform 0.35s var(--ease-arrive);
+  }
+  .ticker__item.is-on {
+    opacity: 1;
+    transform: none;
+  }
+  .ticker__item.is-off {
+    transform: translateY(-8px);
+  }
+  .ticker__go {
+    flex: none;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--tile);
+    color: var(--muted);
+    font: 600 12px/1 var(--font);
+  }
+  @media (max-width: 640px) {
+    .ticker__go {
+      display: none;
+    }
+    .ticker {
+      padding-right: 14px;
+      font-size: 12.5px;
+    }
+  }
 </style>
+
+<script>
+  import { getJSON, relativeTime, type CiSummary } from '../../scripts/live';
+
+  const ticker = document.querySelector<HTMLElement>('[data-ticker]');
+  const track = ticker?.querySelector<HTMLElement>('.ticker__track');
+  if (ticker && track) {
+    // Add the latest CI run, when it's green.
+    void getJSON<CiSummary>('/api/ci').then((run) => {
+      if (run?.status !== 'passing') return;
+      const item = document.createElement('span');
+      item.className = 'ticker__item';
+      item.textContent = `✓ CI #${run.runNumber} passed · ${relativeTime(run.startedAt)}`;
+      track.append(item);
+    });
+
+    // Rotate every 3.2 s; hold while pointed at or focused, or when motion is reduced.
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let held = false;
+    ['pointerenter', 'focusin'].forEach((e) => ticker.addEventListener(e, () => (held = true)));
+    ['pointerleave', 'focusout'].forEach((e) => ticker.addEventListener(e, () => (held = false)));
+    if (!reduce) {
+      window.setInterval(() => {
+        if (held || document.hidden) return;
+        const items = Array.from(track.children) as HTMLElement[];
+        if (items.length < 2) return;
+        const i = items.findIndex((el) => el.classList.contains('is-on'));
+        const next = items[(i + 1) % items.length]!;
+        items.forEach((el) => el.classList.remove('is-off'));
+        items[i]?.classList.replace('is-on', 'is-off');
+        next.classList.add('is-on');
+      }, 3200);
+    }
+  }
+</script>

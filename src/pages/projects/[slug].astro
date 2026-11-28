@@ -19,10 +19,18 @@ export async function getStaticPaths() {
 }
 
 const { project, others } = Astro.props;
-const { Content } = await render(project);
+const { Content, headings } = await render(project);
 const d = project.data;
 const look = projectLook[project.id]!;
 const [primary, ...moreLinks] = d.links;
+// "On this page": the page's own sections plus the case study's headings, in reading order.
+const toc = [
+  { id: 'preview', text: 'Preview' },
+  { id: 'about', text: 'About' },
+  ...headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, text: h.text })),
+  ...(d.history.length ? [{ id: 'history', text: 'Version history' }] : []),
+  { id: 'more', text: 'You might also like' },
+];
 const year = d.period.match(/\d{4}/)?.[0] ?? '';
 const origin = Astro.site!.toString();
 const repo = d.links.find((l) => /github\.com/.test(l.url))?.url;
@@ -44,9 +52,12 @@ const projectSchema = {
   <article class="container app">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Projects', href: '/projects/' }, { label: d.title }]} />
 
-    <header class="app__head">
+    <div class="app__progress" aria-hidden="true"><span data-progress></span></div>
+
+    <header class:list={['app__head', 'app__band', `tone--${look.tone}`]}>
       <span class="app__icon"><ProjectIcon id={project.id} size={128} morph /></span>
       <div class="app__text">
+        <p class="app__kicker">{look.eyebrow}</p>
         <div class="app__title">
           <h1>{d.title}</h1>
           {d.placeholder && <span class="draft-badge">Draft</span>}
@@ -134,6 +145,18 @@ const projectSchema = {
         <Content />
       </div>
       <aside class="app__info" aria-labelledby="info">
+        <nav class="app__toc" aria-label="On this page" data-toc>
+          <p class="app__toc-h">On this page</p>
+          <ol>
+            {
+              toc.map((t) => (
+                <li>
+                  <a href={`#${t.id}`}>{t.text}</a>
+                </li>
+              ))
+            }
+          </ol>
+        </nav>
         <h2 id="info">Information</h2>
         <dl>
           <div><dt>Role</dt><dd>{d.role}</dd></div>
@@ -198,6 +221,29 @@ const projectSchema = {
   </article>
 </BaseLayout>
 
+<script>
+  // Reading progress and "On this page": both follow the scroll, updated once per frame.
+  const bar = document.querySelector<HTMLElement>('[data-progress]');
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc] a'));
+  const targets = links.map((a) => document.getElementById(a.hash.slice(1))).filter((t): t is HTMLElement => !!t);
+  let raf = 0;
+  const update = () => {
+    raf = 0;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    if (bar) bar.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+    // The current section is the last heading above the upper third of the window.
+    let current = targets[0];
+    for (const t of targets) if (t.getBoundingClientRect().top < window.innerHeight / 3) current = t;
+    links.forEach((a) => {
+      if (current && a.hash === `#${current.id}`) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    });
+  };
+  addEventListener('scroll', () => (raf ||= requestAnimationFrame(update)), { passive: true });
+  addEventListener('resize', () => (raf ||= requestAnimationFrame(update)));
+  update();
+</script>
+
 <style>
   .app {
     padding-bottom: 48px;
@@ -208,6 +254,85 @@ const projectSchema = {
     gap: 28px;
     align-items: center;
     margin: 8px 0 28px;
+  }
+  /* The header sits on the project's own colour, like its card on the Projects page. */
+  .app__band {
+    padding: 32px;
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05) inset;
+  }
+  .app__band h1,
+  .app__band .app__sub {
+    color: inherit;
+  }
+  .app__band .app__meta,
+  .app__kicker {
+    color: inherit;
+    opacity: 0.8;
+  }
+  .app__kicker {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .app__band .app__btn:not(.app__btn--primary) {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    color: inherit;
+  }
+
+  /* Reading progress: a thin accent line along the top of the window. */
+  .app__progress {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: 3px;
+    pointer-events: none;
+  }
+  .app__progress span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  /* On this page (desktop, beside the case study): the section you're reading is marked. */
+  .app__toc {
+    margin-bottom: 28px;
+  }
+  .app__toc-h {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .app__toc ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--line);
+  }
+  .app__info .app__toc a {
+    display: block;
+    margin-left: -1px;
+    padding: 5px 0 5px 14px;
+    border-left: 2px solid transparent;
+    color: var(--muted);
+    font-size: 14px;
+    text-decoration: none;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .app__info .app__toc a:hover {
+    color: var(--text);
+  }
+  .app__info .app__toc a[aria-current='location'] {
+    color: var(--text);
+    font-weight: 600;
+    border-left-color: var(--accent);
   }
   .app__icon {
     display: block;
@@ -517,6 +642,9 @@ const projectSchema = {
     .app__info {
       position: static;
     }
+    .app__toc {
+      display: none;
+    }
   }
   /* Phones and small tablets: key facts as a list, label on the left and value on the right,
      like the App Store's Information rows. */
@@ -558,6 +686,9 @@ const projectSchema = {
     .app__head {
       grid-template-columns: 1fr;
       gap: 16px;
+    }
+    .app__band {
+      padding: 24px 20px;
     }
     .app__icon :global(*) {
       --size: 88px;

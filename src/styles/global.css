@@ -298,3 +298,13 @@ html[data-theme-switch]::view-transition-new(root) {
 .nav a:active {
   transform: scale(0.96);
 }
+
+/* Jumping to a section (contents lists, #links) stops below the fixed nav, not under it. */
+[id] {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 640px) {
+  [id] {
+    scroll-margin-top: 24px;
+  }
+}

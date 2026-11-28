@@ -2,7 +2,6 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/tiles/Hero.astro';
 import Portrait from '../components/tiles/Portrait.astro';
-import Status from '../components/tiles/Status.astro';
 import Report from '../components/tiles/Report.astro';
 import CiRun from '../components/tiles/CiRun.astro';
 import MapTile from '../components/tiles/MapTile.astro';
@@ -37,7 +36,6 @@ import Blog from '../components/tiles/Blog.astro';
     <Switcher />
     <Projects />
     <Report />
-    <Status />
     <CiRun />
     <Skills />
     <Career />
@@ -65,7 +63,7 @@ import Blog from '../components/tiles/Blog.astro';
   <script is:inline>
     (function () {
       var layout = {};
-      try { layout = JSON.parse(localStorage.getItem('home-layout-v3') || '{}') || {}; } catch (e) {}
+      try { layout = JSON.parse(localStorage.getItem('home-layout-v4') || '{}') || {}; } catch (e) {}
       if (!Object.keys(layout).length) return;
       var grid = document.querySelector('[data-bento]');
       var tiles = Array.prototype.slice.call(grid.children).filter(function (t) { return t.classList.contains('tile'); });
@@ -168,7 +166,6 @@ import Blog from '../components/tiles/Blog.astro';
         'switch switch'
         'proj proj'
         'report report'
-        'status status'
         'ci ci'
         'skills skills'
         'tl tl'
@@ -190,9 +187,8 @@ import Blog from '../components/tiles/Blog.astro';
         'hero hero photo map'
         'hero hero switch switch'
         'proj proj report report'
-        'proj proj status status'
-        'ci ci skills skills'
-        'tl tl tl tl'
+        'proj proj ci ci'
+        'tl tl tl skills'
         'blog blog certs certs'
         'bug bug plugins contact'
         'book stats plugins contact';

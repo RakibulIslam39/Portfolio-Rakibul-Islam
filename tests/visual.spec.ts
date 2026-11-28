@@ -33,7 +33,7 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page).toHaveScreenshot(`home-${theme}.png`, {
       fullPage: true,
       // The clock changes every minute.
-      mask: [page.locator('[data-local-time]'), page.locator('.footer')],
+      mask: [page.locator('[data-contact-time]'), page.locator('.footer')],
     });
   });
 }

@@ -102,3 +102,20 @@ test('AI Face Analyzer links to the live app on Hugging Face and to its code', a
   await expect(live).toHaveClass(/app__btn--primary/);
   await expect(page.locator('.app__actions').getByRole('link', { name: /View code/ })).toHaveAttribute('href', /github\.com\/RakibulIslam39\/ai-face-analyzer/);
 });
+
+test('a case study sits on its colour band, with "On this page" and a reading progress line', async ({ page, isMobile }) => {
+  await page.goto('/projects/traffic-flow-prediction/');
+  await expect(page.locator('header.app__band.tone--indigo')).toBeVisible();
+  const bar = page.locator('[data-progress]');
+  if (isMobile) {
+    await expect(page.getByRole('navigation', { name: 'On this page' })).toBeHidden();
+    return;
+  }
+  const toc = page.getByRole('navigation', { name: 'On this page' });
+  for (const name of ['Preview', 'About', 'The problem', 'The result', 'You might also like']) {
+    await expect(toc.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  await toc.getByRole('link', { name: 'The result', exact: true }).click();
+  await expect(toc.getByRole('link', { name: 'The result', exact: true })).toHaveAttribute('aria-current', 'location');
+  await expect.poll(async () => bar.evaluate((el) => getComputedStyle(el).transform)).not.toBe('matrix(0, 0, 0, 1, 0, 0)');
+});
