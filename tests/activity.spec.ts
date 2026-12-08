@@ -88,3 +88,18 @@ test('live numbers show skeletons while loading, then the values', async ({ page
   await expect(page.locator('[data-recent]')).not.toHaveText('–');
 });
 
+test('Live shows visits per hour, and the response time card draws the last 24 hours', async ({ page }) => {
+  await page.route('**/api/activity', (r) => r.fulfill({ json: fixture }));
+  await page.goto('/activity/');
+  const hours = page.locator('[data-hours]');
+  await expect(hours).toHaveAttribute('aria-label', /in all, the busiest hour had 8/);
+  await expect(hours.locator('i')).toHaveCount(24);
+  const resp = page.locator('[data-resp]');
+  await expect(resp.locator('[data-resp-typical]')).toHaveText('96');
+  await expect(resp.locator('[data-resp-slow]')).toHaveText('420 ms');
+  await expect(resp.locator('[data-resp-line]')).toHaveAttribute('d', /^M0\.0 /);
+  await expect(resp.locator('[data-resp-dots] span')).toHaveCount(24);
+  // Around the world lists the fastest continent first.
+  await expect(page.locator('[data-region]').first()).toHaveAttribute('data-region', 'AS');
+  await expect(page.locator('[data-region]').last()).toContainText('–');
+});

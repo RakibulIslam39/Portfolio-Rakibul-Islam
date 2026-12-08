@@ -19,6 +19,8 @@ interface Activity {
     cls: { score: number | null; good: number | null };
   } | null;
   world: Array<{ country: string; seconds: number; loads: number }> | null;
+  hourly?: Array<{ at: string; visits: number }> | null;
+  response?: { typical: number; slow: number; slowLabel: string; hours: Array<{ at: string; ms: number }> } | null;
 }
 interface Build {
   commit: string | null;
@@ -71,15 +73,105 @@ function renderLive(root: HTMLElement, a: Activity) {
     change('today', t.today, t.yesterday);
     change('week', t.week, t.prevWeek);
   }
+  renderFeed(root, a.latest ?? []);
+  if (a.hourly) renderHours(root, a.hourly);
+}
+
+/** The latest visits. On a refresh, visits that weren't there before slide in; times stay current. */
+const seen = new Set<string>();
+let feedTimer = 0;
+function renderFeed(root: HTMLElement, latest: NonNullable<Activity['latest']>) {
   const feed = $(root, '[data-feed]')!;
-  feed.replaceChildren(
-    ...(a.latest ?? []).slice(0, 4).map((v) => {
-      const li = document.createElement('li');
-      const name = document.createElement('strong');
-      name.textContent = regionName(v.country);
-      li.append(`${flag(v.country)} `, name, ` opened ${v.section} · ${relativeTime(v.at)}`);
-      return li;
+  const first = seen.size === 0;
+  const items = latest.slice(0, 5);
+  const draw = () =>
+    feed.replaceChildren(
+      ...items.map((v) => {
+        const key = `${v.at}|${v.country}|${v.section}`;
+        const li = document.createElement('li');
+        if (!first && !seen.has(key)) li.classList.add('is-new');
+        const name = document.createElement('strong');
+        name.textContent = regionName(v.country);
+        const when = document.createElement('time');
+        when.dateTime = v.at;
+        when.textContent = relativeTime(v.at);
+        li.append(`${flag(v.country)} `, name, ` opened ${v.section} · `, when);
+        return li;
+      }),
+    );
+  draw();
+  items.forEach((v) => seen.add(`${v.at}|${v.country}|${v.section}`));
+  window.clearInterval(feedTimer);
+  feedTimer = window.setInterval(() => {
+    feed.querySelectorAll('time').forEach((t) => (t.textContent = relativeTime(t.dateTime)));
+  }, 60_000);
+}
+
+/** Visits per hour for the last 24 hours, as 24 small bars. */
+function renderHours(root: HTMLElement, hours: NonNullable<Activity['hourly']>) {
+  const box = $(root, '[data-hours]');
+  if (!box) return;
+  const max = Math.max(1, ...hours.map((h) => h.visits));
+  const bars = Array.from(box.children) as HTMLElement[];
+  hours.slice(-24).forEach((h, i) => {
+    const bar = bars[i];
+    if (!bar) return;
+    bar.style.setProperty('--h', `${Math.max(6, (h.visits / max) * 100)}%`);
+    bar.title = `${h.visits} visit${h.visits === 1 ? '' : 's'}, ${new Date(h.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  });
+  const total = hours.reduce((n, h) => n + h.visits, 0);
+  const busiest = hours.reduce((b, h) => (h.visits > b.visits ? h : b), hours[0]!);
+  box.setAttribute(
+    'aria-label',
+    `Visits per hour over the last 24 hours: ${total} in all, the busiest hour had ${busiest.visits}`,
+  );
+}
+
+/** Response time · 24 hours: a smooth line of the typical (median) time per hour. */
+function renderResponse(root: HTMLElement, r: NonNullable<Activity['response']>) {
+  const card = $(root, '[data-resp]');
+  if (!card) return;
+  $(card, '[data-resp-typical]')!.textContent = fmt.format(r.typical);
+  $(card, '[data-resp-slow]')!.textContent = `${fmt.format(r.slow)} ms`;
+  $(card, '[data-resp-slow-label]')!.textContent = r.slowLabel;
+  const pts = r.hours;
+  if (pts.length < 2) return;
+  const W = 600;
+  const H = 160;
+  const pad = 10;
+  const max = Math.max(...pts.map((p) => p.ms));
+  const min = Math.min(...pts.map((p) => p.ms));
+  const t0 = Date.parse(pts[0]!.at);
+  const span = Math.max(1, Date.parse(pts.at(-1)!.at) - t0);
+  const xy = pts.map((p) => [((Date.parse(p.at) - t0) / span) * W, pad + (1 - (p.ms - min) / Math.max(1, max - min)) * (H - pad * 2)] as const);
+  // Catmull-Rom to Bézier, for a smooth line through every point.
+  let d = `M${xy[0]![0].toFixed(1)} ${xy[0]![1].toFixed(1)}`;
+  for (let i = 0; i < xy.length - 1; i++) {
+    const p0 = xy[i - 1] ?? xy[i]!;
+    const p1 = xy[i]!;
+    const p2 = xy[i + 1]!;
+    const p3 = xy[i + 2] ?? p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0]!.toFixed(1)} ${c1[1]!.toFixed(1)} ${c2[0]!.toFixed(1)} ${c2[1]!.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  $(card, '[data-resp-line]')!.setAttribute('d', d);
+  $(card, '[data-resp-area]')!.setAttribute('d', `${d} L${W} ${H} L0 ${H} Z`);
+  // Dots sit in HTML over the stretched SVG, so they stay round at any width.
+  const dots = $(card, '[data-resp-dots]')!;
+  const chart = $(card, '[data-resp-chart]')!;
+  dots.replaceChildren(
+    ...xy.map(([x, y], i) => {
+      const dot = document.createElement('span');
+      if (i === xy.length - 1) dot.className = 'is-now';
+      dot.style.left = `${(x / W) * 100}%`;
+      dot.style.top = `${(y / H) * 100}%`;
+      return dot;
     }),
+  );
+  chart.setAttribute(
+    'aria-label',
+    `Typical response time per hour over the last 24 hours, from ${fmt.format(min)} to ${fmt.format(max)} ms; ${fmt.format(r.typical)} ms overall`,
   );
 }
 
@@ -110,13 +202,19 @@ function renderWorld(root: HTMLElement, rows: NonNullable<Activity['world']>, ge
     by[k].n += r.loads;
   }
   const max = Math.max(1, ...Object.values(by).map((v) => v.t / v.n));
-  root.querySelectorAll<HTMLElement>('[data-region]').forEach((li) => {
+  const list = root.querySelector<HTMLElement>('[data-regions]');
+  const items = Array.from(root.querySelectorAll<HTMLElement>('[data-region]'));
+  items.forEach((li) => {
     const v = by[li.dataset.region!];
     if (!v) return;
     const s = v.t / v.n;
+    li.dataset.s = String(s);
     li.querySelector('em')!.textContent = `${s.toFixed(1)} s`;
     li.querySelector<HTMLElement>('b')!.style.width = `${Math.max(4, (s / max) * 100)}%`;
   });
+  // Fastest first; continents with no visits yet stay at the bottom.
+  const speed = (li: HTMLElement) => (li.dataset.s ? Number(li.dataset.s) : Infinity);
+  list?.append(...items.sort((x, y) => speed(x) - speed(y)));
 }
 
 function renderBuild(root: HTMLElement, b: Build) {
@@ -169,7 +267,7 @@ function renderBuild(root: HTMLElement, b: Build) {
 }
 
 /** A slowly turning dotted globe. Countries with visits this week glow; their size follows the visits. */
-function globe(canvas: HTMLCanvasElement, geo: Geo, places: Activity['places']) {
+function globe(canvas: HTMLCanvasElement, geo: Geo, places: Activity['places'], latest: string | null = null) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -200,6 +298,22 @@ function globe(canvas: HTMLCanvasElement, geo: Geo, places: Activity['places']) 
     const z = y0 * Math.sin(tilt) + z0 * Math.cos(tilt);
     return { x: cx + x * R, y: cy - y * R, z };
   };
+
+  // Drag (or swipe sideways) to turn the globe; it carries on turning slowly when let go.
+  let drag: { x: number; spin: number } | null = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, spin };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    spin = drag.spin + ((e.clientX - drag.x) / R) * 1.2;
+    if (reduce) draw(0);
+  });
+  const end = () => (drag = null);
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  const ping = latest ? geo.places[latest]?.c : undefined;
 
   const draw = (t: number) => {
     const dark = document.documentElement.dataset.theme !== 'light';
@@ -233,12 +347,28 @@ function globe(canvas: HTMLCanvasElement, geo: Geo, places: Activity['places']) 
       ctx.arc(p.x, p.y, r * 0.55, 0, Math.PI * 2);
       ctx.fill();
     }
+    // The most recent visit sends out a ring every two seconds.
+    if (ping) {
+      const p = project(ping[0], ping[1]);
+      if (p.z > 0.05) {
+        const k = reduce ? 0.5 : (t % 2000) / 2000;
+        ctx.strokeStyle = `rgba(255,255,255,${0.9 * (1 - k)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6 + k * 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   };
 
   let raf = 0;
   let last = 0;
   const loop = (t: number) => {
-    if (last) spin += ((t - last) / 1000) * 0.08;
+    if (last && !drag) spin += ((t - last) / 1000) * 0.08;
     last = t;
     draw(t);
     raf = requestAnimationFrame(loop);
@@ -280,6 +410,7 @@ export function initActivity(): void {
     if (!a) return null;
     renderLive(root, a);
     if (a.vitals) renderVitals(root, a.vitals);
+    if (a.response) renderResponse(root, a.response);
     const geo = await geoP;
     if (a.world) renderWorld(root, a.world, geo);
     return { a, geo };
@@ -287,7 +418,7 @@ export function initActivity(): void {
   void load().then(async (res) => {
     const geo = res?.geo ?? (await geoP);
     const canvas = $<HTMLCanvasElement>(root, '[data-globe]');
-    if (geo && canvas) globe(canvas, geo, res?.a.places ?? null);
+    if (geo && canvas) globe(canvas, geo, res?.a.places ?? null, res?.a.latest?.[0]?.country ?? null);
   });
   // Refresh the live numbers every five minutes while the page is open.
   window.setInterval(() => {

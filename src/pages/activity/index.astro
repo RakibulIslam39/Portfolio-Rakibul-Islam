@@ -60,8 +60,14 @@ const CONTINENTS = [
           <div><dt>Countries</dt><dd><span class="sk" data-total="countries">–</span></dd></div>
           <div><dt>This week</dt><dd><span class="sk" data-total="week">–</span> <em data-change="week"></em></dd></div>
         </dl>
+        <figure class="ac-hours">
+          <div class="ac-hours__bars" data-hours role="img" aria-label="Visits per hour, last 24 hours">
+            {Array.from({ length: 24 }, () => <i></i>)}
+          </div>
+          <figcaption><span>24 hours ago</span><span>Visits per hour</span><span>Now</span></figcaption>
+        </figure>
         <ol class="ac-feed" data-feed aria-label="Latest visits"></ol>
-        <canvas class="ac-globe" data-globe width="560" height="560" aria-hidden="true"></canvas>
+        <canvas class="ac-globe" data-globe width="720" height="720" aria-hidden="true"></canvas>
         <p class="ac-off" data-off hidden>Live numbers appear on the deployed site, once Cloudflare Web Analytics is connected.</p>
       </section>
 
@@ -125,6 +131,24 @@ const CONTINENTS = [
           }
         </ul>
         <p class="ac-foot">Google Lighthouse on the homepage, on a phone, from the <a href="/qa/">QA run</a> on every push.</p>
+      </section>
+
+      <section class="tile surface ac-resp" aria-labelledby="ac-resp-h" data-resp>
+        <div class="ac-resp__head">
+          <div>
+            <h2 id="ac-resp-h" class="ac-label"><span class="ac-dot ac-dot--sm" aria-hidden="true"></span> Response time · 24 hours</h2>
+            <p class="ac-stat"><strong class="sk" style="--sk-w: 3ch" data-resp-typical>–</strong><span>ms typical</span></p>
+          </div>
+          <p class="ac-resp__slow"><span data-resp-slow-label>Slowest 5%</span><strong data-resp-slow>–</strong></p>
+        </div>
+        <div class="ac-resp__plot">
+        <svg class="ac-resp__chart" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Typical response time per hour, last 24 hours" data-resp-chart>
+          <path class="ac-resp__area" data-resp-area d=""></path>
+          <path class="ac-resp__line" data-resp-line d=""></path>
+        </svg>
+        <div class="ac-resp__dots" data-resp-dots aria-hidden="true"></div>
+        </div>
+        <p class="ac-foot">How long the server takes to start answering once a browser asks for a page, per hour, from real visits.</p>
       </section>
 
       <section class="tile surface ac-world" aria-labelledby="ac-world-h">
@@ -205,16 +229,20 @@ const CONTINENTS = [
     min-width: 0;
   }
   .ac-live {
-    grid-column: span 2;
-    grid-row: span 2;
-    min-height: 560px;
+    grid-column: 1 / -1;
+    min-height: 600px;
   }
   .ac-feels {
     grid-row: span 2;
   }
-  .ac-report,
-  .ac-world {
+  .ac-ship {
     grid-column: span 2;
+  }
+  .ac-report {
+    grid-column: span 3;
+  }
+  .ac-world {
+    grid-column: 1 / -1;
   }
   .ac-built {
     grid-column: 1 / -1;
@@ -340,19 +368,134 @@ const CONTINENTS = [
     color: var(--text);
     font-weight: 600;
   }
+  /* A visit that arrived since the last refresh is tinted green for a moment. */
+  .ac-feed :global(li.is-new) {
+    animation:
+      ac-in 0.5s var(--ease-arrive, ease) both,
+      ac-new 3s ease-out;
+  }
+  @keyframes ac-new {
+    from {
+      background: color-mix(in srgb, var(--pass) 30%, var(--card));
+    }
+  }
   @keyframes ac-in {
     from {
       opacity: 0;
       transform: translateY(6px);
     }
   }
+  /* The globe fills the right of the wide Live tile; drag it to turn it (src/scripts/activity.ts). */
   .ac-globe {
     position: absolute;
-    right: -90px;
-    bottom: -110px;
-    width: 520px;
-    height: 520px;
+    top: 50%;
+    right: -60px;
+    width: min(720px, 62%);
+    aspect-ratio: 1;
+    height: auto;
+    translate: 0 -50%;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .ac-globe:active {
+    cursor: grabbing;
+  }
+  /* Visits per hour: 24 bars, the current hour on the right. */
+  .ac-hours {
+    position: relative;
+    z-index: 1;
+    max-width: 360px;
+    margin: 22px 0 18px;
+  }
+  .ac-hours__bars {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    align-items: end;
+    gap: 3px;
+    height: 48px;
+  }
+  .ac-hours__bars i {
+    display: block;
+    height: var(--h, 6%);
+    min-height: 3px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--pass) 45%, transparent);
+    transition: height 0.6s var(--ease-arrive);
+  }
+  .ac-hours__bars i:last-child {
+    background: var(--pass);
+  }
+  .ac-hours figcaption {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  /* Response time · 24 hours */
+  .ac-resp {
+    grid-column: 1 / -1;
+  }
+  .ac-resp__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .ac-resp__slow {
+    display: grid;
+    justify-items: end;
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ac-resp__slow strong {
+    font: 600 16px var(--font-mono, ui-monospace, monospace);
+    color: var(--text);
+  }
+  .ac-dot--sm {
+    width: 8px;
+    height: 8px;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pass) 22%, transparent);
+  }
+  .ac-resp__chart {
+    display: block;
+    width: 100%;
+    height: 180px;
+    overflow: visible;
+  }
+  .ac-resp__line {
+    fill: none;
+    stroke: var(--pass);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  .ac-resp__area {
+    fill: color-mix(in srgb, var(--pass) 14%, transparent);
+  }
+  .ac-resp__plot {
+    position: relative;
+    margin-top: 8px;
+  }
+  .ac-resp__dots {
+    position: absolute;
+    inset: 0;
     pointer-events: none;
+  }
+  .ac-resp__dots :global(span) {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    background: var(--pass);
+  }
+  .ac-resp__dots :global(span.is-now) {
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--pass) 25%, transparent);
   }
   .ac-off {
     position: relative;
@@ -648,6 +791,9 @@ const CONTINENTS = [
     .ac-world {
       grid-column: 1 / -1;
     }
+    .ac-ship {
+      grid-column: auto;
+    }
     .ac-feels {
       grid-row: span 2;
     }
@@ -661,11 +807,22 @@ const CONTINENTS = [
       grid-row: auto;
     }
     .ac-live {
-      min-height: 620px;
+      min-height: 0;
     }
+    /* Phones: the globe sits below the numbers and visits, half of it showing. */
     .ac-globe {
-      right: -120px;
-      bottom: -150px;
+      position: relative;
+      top: auto;
+      right: auto;
+      width: 100%;
+      margin: 16px 0 -45%;
+      translate: none;
+    }
+    .ac-resp__head {
+      flex-direction: column;
+    }
+    .ac-resp__slow {
+      justify-items: start;
     }
     .ac-gauges {
       grid-template-columns: repeat(2, 1fr);

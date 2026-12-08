@@ -173,6 +173,10 @@ test.describe('activity', () => {
       if (q.includes('sum_visits_DESC')) return reply({ rows: [{ sum: { visits: 7 }, dimensions: { countryName: 'BD' } }] });
       if (q.includes('largestContentfulPaintP75')) return reply({ rows: [{ count: 40, quantiles: { largestContentfulPaintP75: 1_234_000, interactionToNextPaintP75: 72_000, cumulativeLayoutShiftP75: 0.013 } }] });
       if (q.includes('pageLoadTimeP50')) return reply({ rows: [{ count: 5, dimensions: { countryName: 'BD' }, quantiles: { pageLoadTimeP50: 800_000 } }] });
+      if (q.includes('requestTimeP95')) return new Response(JSON.stringify({ errors: [{ message: 'unknown field requestTimeP95' }] }), { headers: { 'content-type': 'application/json' } });
+      if (q.includes('requestTimeP90')) return reply({ rows: [{ quantiles: { requestTimeP50: 96_000, requestTimeP90: 420_000 } }] });
+      if (q.includes('datetimeHour') && q.includes('requestTimeP50')) return reply({ rows: [{ count: 3, dimensions: { datetimeHour: '2026-11-21T15:00:00Z' }, quantiles: { requestTimeP50: 88_000 } }, { count: 2, dimensions: { datetimeHour: '2026-11-21T14:00:00Z' }, quantiles: { requestTimeP50: 120_000 } }] });
+      if (q.includes('datetimeHour')) return reply({ rows: [{ sum: { visits: 4 }, dimensions: { datetimeHour: '2026-11-21T15:00:00Z' } }] });
       return reply({ rows: [{ sum: { visits: 2 } }] });
     }) as unknown as typeof fetch;
     const a = await fetchActivity(env, now, f);
@@ -182,6 +186,20 @@ test.describe('activity', () => {
     expect(a.places).toEqual([{ country: 'BD', visits: 7 }]);
     expect(a.vitals).toEqual({ loads: 40, lcp: { seconds: 1.23, good: null }, inp: { ms: 72, good: null }, cls: { score: 0.01, good: null } });
     expect(a.world).toEqual([{ country: 'BD', seconds: 0.8, loads: 5 }]);
+    // 24 hourly slots, oldest first, with the 15:00 hour filled in.
+    expect(a.hourly).toHaveLength(24);
+    expect(a.hourly?.at(-1)).toEqual({ at: '2026-11-21T16:00:00.000Z', visits: 0 });
+    expect(a.hourly?.at(-2)).toEqual({ at: '2026-11-21T15:00:00.000Z', visits: 4 });
+    // No 95th percentile on offer, so it falls back to the 90th and says so.
+    expect(a.response).toEqual({
+      typical: 96,
+      slow: 420,
+      slowLabel: 'Slowest 10%',
+      hours: [
+        { at: '2026-11-21T14:00:00.000Z', ms: 120 },
+        { at: '2026-11-21T15:00:00.000Z', ms: 88 },
+      ],
+    });
     expect(a.errors).toEqual({ shares: 'unknown field lcpGood' });
   });
 

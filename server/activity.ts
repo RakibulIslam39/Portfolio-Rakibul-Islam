@@ -24,6 +24,14 @@ interface Activity {
   } | null;
   /** Typical page load time by country this week. */
   world: Array<{ country: string; seconds: number; loads: number }> | null;
+  /** Visits per hour over the last 24 hours, oldest first (hours with no visits are 0). */
+  hourly: Array<{ at: string; visits: number }> | null;
+  /**
+   * Server response time over the last 24 hours: how long after asking for a page its first byte
+   * arrives (the browser's request phase). `typical` is the median, `slow` the 95th percentile
+   * (or the 90th, if Cloudflare doesn't offer the 95th), and `hours` the median per hour.
+   */
+  response: { typical: number; slow: number; slowLabel: string; hours: Array<{ at: string; ms: number }> } | null;
   errors: Record<string, string>;
 }
 
@@ -48,6 +56,21 @@ const wrap = (inner: string) => `query Activity($account: String!, $site: String
 }`;
 
 const QUERIES = {
+  hourly: wrap(`rows: rumPageloadEventsAdaptiveGroups(limit: 48, filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) {
+    sum { visits }
+    dimensions { datetimeHour }
+  }`),
+  responseHours: wrap(`rows: rumPerformanceEventsAdaptiveGroups(limit: 48, filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) {
+    count
+    dimensions { datetimeHour }
+    quantiles { requestTimeP50 }
+  }`),
+  response95: wrap(`rows: rumPerformanceEventsAdaptiveGroups(limit: 1, filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) {
+    quantiles { requestTimeP50 requestTimeP95 }
+  }`),
+  response90: wrap(`rows: rumPerformanceEventsAdaptiveGroups(limit: 1, filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) {
+    quantiles { requestTimeP50 requestTimeP90 }
+  }`),
   recent: wrap(`rows: rumPageloadEventsAdaptiveGroups(limit: 1, filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) { sum { visits } }`),
   latest: wrap(`rows: rumPageloadEventsAdaptiveGroups(limit: 6, orderBy: [datetimeMinute_DESC], filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) {
     count
@@ -73,11 +96,13 @@ const QUERIES = {
 
 /** Cloudflare reports RUM timings in microseconds; this keeps working if a field ever comes back in milliseconds. */
 export const toMs = (v: number | null | undefined): number | null => (typeof v === 'number' && v >= 0 ? (v > 20_000 ? v / 1000 : v) : null);
+/** Short timings (a server's response is often under 20 ms) can't be told apart by size, so they are read as microseconds, as Cloudflare documents RUM timings. */
+export const usToMs = (v: number | null | undefined): number | null => (typeof v === 'number' && v >= 0 ? v / 1000 : null);
 
 /** Which part of this site a path belongs to. */
 export function section(path: string): string {
   const first = path.split('/').filter(Boolean)[0] ?? '';
-  const names: Record<string, string> = { '': 'Home', about: 'About', projects: 'Projects', writing: 'Blog', certificates: 'Certificates', cv: 'CV', qa: 'QA report', activity: 'Activity' };
+  const names: Record<string, string> = { '': 'Home', about: 'About', projects: 'Projects', writing: 'Blog', certificates: 'Certificates', cv: 'CV', qa: 'QA report', activity: 'Activity', gallery: 'Gallery' };
   return names[first] ?? 'a page';
 }
 
@@ -97,7 +122,16 @@ export async function fetchActivity(env: StatsEnv, now = new Date(), f: Fetch = 
     }
   };
 
-  const [totals, recent, latest, places, vitals, shares, world] = await Promise.all([
+  const day = iso(new Date(now.getTime() - 864e5));
+  // The 24 hour slots, oldest first, each named by the start of its UTC hour.
+  const slots = Array.from({ length: 24 }, (_, i) => {
+    const d = new Date(now.getTime() - (23 - i) * 36e5);
+    d.setUTCMinutes(0, 0, 0);
+    return d.toISOString();
+  });
+  const hourKey = (v?: string) => (v ? new Date(v).toISOString() : '');
+
+  const [totals, recent, latest, places, vitals, shares, world, hourly, response] = await Promise.all([
     safe('totals', async () => {
       const s = await fetchStats(env, now, f);
       return { today: s.today, yesterday: s.yesterday, week: s.week, prevWeek: s.prevWeek, countries: s.countries };
@@ -131,6 +165,38 @@ export async function fetchActivity(env: StatsEnv, now = new Date(), f: Fetch = 
         .map((r) => ({ country: r.dimensions?.countryName ?? '', seconds: (toMs(r.quantiles?.pageLoadTimeP50) ?? 0) / 1000, loads: r.count ?? 0 }))
         .filter((r) => r.country && r.loads && r.seconds);
     }),
+    safe('hourly', async () => {
+      const a = await gql<Rows<{ sum?: { visits?: number }; dimensions?: { datetimeHour?: string } }>>(env, f, QUERIES.hourly, { from: day, to });
+      const by = new Map<string, number>();
+      for (const r of a.rows ?? []) {
+        const k = hourKey(r.dimensions?.datetimeHour);
+        if (k) by.set(k, (by.get(k) ?? 0) + (r.sum?.visits ?? 0));
+      }
+      return slots.map((at) => ({ at, visits: by.get(at) ?? 0 }));
+    }),
+    safe('response', async () => {
+      type Q = Rows<{ quantiles?: Record<string, number> }>;
+      // Ask for the 95th percentile; if Cloudflare doesn't know that field, fall back to the 90th.
+      let label = 'Slowest 5%';
+      let overall: Q;
+      try {
+        overall = await gql<Q>(env, f, QUERIES.response95, { from: day, to });
+      } catch {
+        overall = await gql<Q>(env, f, QUERIES.response90, { from: day, to });
+        label = 'Slowest 10%';
+      }
+      const oq = overall.rows?.[0]?.quantiles ?? {};
+      const typical = usToMs(oq.requestTimeP50);
+      const slow = usToMs(oq.requestTimeP95 ?? oq.requestTimeP90);
+      if (typical == null || slow == null) return null;
+      const a = await gql<Rows<{ count?: number; dimensions?: { datetimeHour?: string }; quantiles?: { requestTimeP50?: number } }>>(env, f, QUERIES.responseHours, { from: day, to });
+      const hours = (a.rows ?? [])
+        .map((r) => ({ at: hourKey(r.dimensions?.datetimeHour), ms: usToMs(r.quantiles?.requestTimeP50) }))
+        .filter((r): r is { at: string; ms: number } => !!r.at && r.ms != null)
+        .sort((x, y) => x.at.localeCompare(y.at))
+        .map((r) => ({ at: r.at, ms: Math.round(r.ms) }));
+      return { typical: Math.round(typical), slow: Math.round(slow), slowLabel: label, hours };
+    }),
   ]);
 
   const share = (good?: number, total?: number) => (good != null && total ? good / total : null);
@@ -155,6 +221,8 @@ export async function fetchActivity(env: StatsEnv, now = new Date(), f: Fetch = 
           }
         : null,
     world,
+    hourly,
+    response,
     errors,
   };
 }
