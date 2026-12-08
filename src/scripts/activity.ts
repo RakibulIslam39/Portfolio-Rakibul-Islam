@@ -223,6 +223,34 @@ function renderReferrers(root: HTMLElement, refs: NonNullable<Activity['referrer
   $(card, '[data-empty]')!.hidden = true;
 }
 
+/**
+ * A smooth line through points that never overshoots them (monotone cubic, as d3's curveMonotoneX):
+ * between two points it stays within their heights, and it never curls back in x.
+ */
+export function monotonePath(pts: ReadonlyArray<readonly [number, number]>): string {
+  const n = pts.length;
+  if (!n) return '';
+  const f = (v: number) => v.toFixed(1);
+  if (n === 1) return `M${f(pts[0]![0])} ${f(pts[0]![1])}`;
+  const dx = pts.slice(1).map((p, i) => p[0] - pts[i]![0]);
+  const sl = pts.slice(1).map((p, i) => (dx[i]! ? (p[1] - pts[i]![1]) / dx[i]! : 0));
+  const m = pts.map((_, i) => {
+    if (i === 0) return sl[0]!;
+    if (i === n - 1) return sl[n - 2]!;
+    const a = sl[i - 1]!;
+    const b = sl[i]!;
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  let d = `M${f(pts[0]![0])} ${f(pts[0]![1])}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i]!;
+    const [x1, y1] = pts[i + 1]!;
+    const h = dx[i]! / 3;
+    d += ` C${f(x0 + h)} ${f(y0 + m[i]! * h)} ${f(x1 - h)} ${f(y1 - m[i + 1]! * h)} ${f(x1)} ${f(y1)}`;
+  }
+  return d;
+}
+
 /** Response time · 24 hours: a smooth line of the typical (median) time per hour. */
 function renderResponse(root: HTMLElement, r: NonNullable<Activity['response']>, now: string) {
   const card = $(root, '[data-resp]');
@@ -242,18 +270,9 @@ function renderResponse(root: HTMLElement, r: NonNullable<Activity['response']>,
   const end = Date.parse(now) || Date.now();
   const t0 = end - 864e5;
   const span = 864e5;
-  const xy = pts.map((p) => [Math.min(W, Math.max(0, ((Date.parse(p.at) + 18e5 - t0) / span) * W)), pad + (1 - (p.ms - min) / Math.max(1, max - min)) * (H - pad * 2)] as const);
-  // Catmull-Rom to Bézier, for a smooth line through every point.
-  let d = `M${xy[0]![0].toFixed(1)} ${xy[0]![1].toFixed(1)}`;
-  for (let i = 0; i < xy.length - 1; i++) {
-    const p0 = xy[i - 1] ?? xy[i]!;
-    const p1 = xy[i]!;
-    const p2 = xy[i + 1]!;
-    const p3 = xy[i + 2] ?? p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0]!.toFixed(1)} ${c1[1]!.toFixed(1)} ${c2[0]!.toFixed(1)} ${c2[1]!.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
-  }
+  // Each hour sits at its start, so the current hour is never past "Now".
+  const xy = pts.map((p) => [Math.min(W, Math.max(0, ((Date.parse(p.at) - t0) / span) * W)), pad + (1 - (p.ms - min) / Math.max(1, max - min)) * (H - pad * 2)] as const);
+  const d = monotonePath(xy);
   $(card, '[data-resp-line]')!.setAttribute('d', d);
   const [x0] = xy[0]!;
   const [x1] = xy.at(-1)!;

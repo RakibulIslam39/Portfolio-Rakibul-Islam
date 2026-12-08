@@ -130,3 +130,29 @@ test('long browser names are shortened, never drawn over their bar', async ({ pa
   expect(label!.x + label!.width).toBeLessThanOrEqual(bar!.x);
 });
 
+
+test('the response line never curls back, even when the last two hours sit close together', async ({ page }) => {
+  // Like the live site: a reading 13 hours ago, the previous hour, and the current hour.
+  const json = {
+    ...fixture,
+    now: '2026-11-21T16:05:00.000Z',
+    response: {
+      typical: 34,
+      slow: 560,
+      slowLabel: 'Slowest 5%',
+      hours: [
+        { at: '2026-11-21T03:00:00.000Z', ms: 34 },
+        { at: '2026-11-21T15:00:00.000Z', ms: 33 },
+        { at: '2026-11-21T16:00:00.000Z', ms: 20 },
+      ],
+    },
+  };
+  await page.route('**/api/activity', (r) => r.fulfill({ json }));
+  await page.goto('/activity/');
+  const d = await page.locator('[data-resp-line]').getAttribute('d');
+  const xs = [...(d ?? '').matchAll(/(-?\d+\.\d)\s(-?\d+\.\d)/g)].map((m) => Number(m[1]));
+  expect(xs.length).toBeGreaterThan(3);
+  // Every x along the path moves forward: no loops, and nothing past the right edge.
+  xs.forEach((x, i) => expect(x).toBeGreaterThanOrEqual(i ? xs[i - 1]! - 0.1 : 0));
+  expect(Math.max(...xs)).toBeLessThanOrEqual(600);
+});
