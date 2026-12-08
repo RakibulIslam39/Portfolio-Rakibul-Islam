@@ -24,8 +24,16 @@ interface Activity {
   } | null;
   /** Typical page load time by country this week. */
   world: Array<{ country: string; seconds: number; loads: number }> | null;
-  /** Visits per hour over the last 24 hours, oldest first (hours with no visits are 0). */
+  /** Page views per hour over the last 24 hours, oldest first (quiet hours are 0). */
   hourly: Array<{ at: string; visits: number }> | null;
+  /** This week's most-read pages, most first. */
+  pages: Array<{ path: string; views: number }> | null;
+  /** Page views this week by kind of device (desktop, mobile, tablet). */
+  devices: Array<{ name: string; views: number }> | null;
+  /** Page views this week by browser, most first. */
+  browsers: Array<{ name: string; views: number }> | null;
+  /** Where readers came from this week: the referring site, or "" for typed-in and bookmarked visits. */
+  referrers: Array<{ host: string; views: number }> | null;
   /**
    * Server response time over the last 24 hours: how long after asking for a page its first byte
    * arrives (the browser's request phase). `typical` is the median, `slow` the 95th percentile
@@ -55,11 +63,21 @@ const wrap = (inner: string) => `query Activity($account: String!, $site: String
   viewer { accounts(filter: { accountTag: $account }) { ${inner} } }
 }`;
 
+const by = (dim: string) =>
+  wrap(`rows: rumPageloadEventsAdaptiveGroups(limit: 50, orderBy: [count_DESC], filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) {
+    count
+    dimensions { ${dim} }
+  }`);
+
 const QUERIES = {
   hourly: wrap(`rows: rumPageloadEventsAdaptiveGroups(limit: 48, filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) {
-    sum { visits }
+    count
     dimensions { datetimeHour }
   }`),
+  pages: by('requestPath'),
+  devices: by('deviceType'),
+  browsers: by('userAgentBrowser'),
+  referrers: by('refererHost'),
   responseHours: wrap(`rows: rumPerformanceEventsAdaptiveGroups(limit: 48, filter: { siteTag: $site, datetime_geq: $from, datetime_leq: $to }) {
     count
     dimensions { datetimeHour }
@@ -131,7 +149,18 @@ export async function fetchActivity(env: StatsEnv, now = new Date(), f: Fetch = 
   });
   const hourKey = (v?: string) => (v ? new Date(v).toISOString() : '');
 
-  const [totals, recent, latest, places, vitals, shares, world, hourly, response] = await Promise.all([
+  type Counted = Rows<{ count?: number; dimensions?: Record<string, string> }>;
+  const counted = async (q: string, dim: string) => {
+    const a = await gql<Counted>(env, f, q, { from: week, to });
+    const total = new Map<string, number>();
+    for (const r of a.rows ?? []) {
+      const k = r.dimensions?.[dim] ?? '';
+      total.set(k, (total.get(k) ?? 0) + (r.count ?? 0));
+    }
+    return [...total].map(([name, views]) => ({ name, views })).filter((r) => r.views > 0).sort((x, y) => y.views - x.views);
+  };
+
+  const [totals, recent, latest, places, vitals, shares, world, hourly, response, pages, devices, browsers, referrers] = await Promise.all([
     safe('totals', async () => {
       const s = await fetchStats(env, now, f);
       return { today: s.today, yesterday: s.yesterday, week: s.week, prevWeek: s.prevWeek, countries: s.countries };
@@ -166,13 +195,14 @@ export async function fetchActivity(env: StatsEnv, now = new Date(), f: Fetch = 
         .filter((r) => r.country && r.loads && r.seconds);
     }),
     safe('hourly', async () => {
-      const a = await gql<Rows<{ sum?: { visits?: number }; dimensions?: { datetimeHour?: string } }>>(env, f, QUERIES.hourly, { from: day, to });
-      const by = new Map<string, number>();
+      // Page views, not "visits": Cloudflare only counts a visit when someone arrives from another site.
+      const a = await gql<Rows<{ count?: number; dimensions?: { datetimeHour?: string } }>>(env, f, QUERIES.hourly, { from: day, to });
+      const views = new Map<string, number>();
       for (const r of a.rows ?? []) {
         const k = hourKey(r.dimensions?.datetimeHour);
-        if (k) by.set(k, (by.get(k) ?? 0) + (r.sum?.visits ?? 0));
+        if (k) views.set(k, (views.get(k) ?? 0) + (r.count ?? 0));
       }
-      return slots.map((at) => ({ at, visits: by.get(at) ?? 0 }));
+      return slots.map((at) => ({ at, visits: views.get(at) ?? 0 }));
     }),
     safe('response', async () => {
       type Q = Rows<{ quantiles?: Record<string, number> }>;
@@ -197,6 +227,16 @@ export async function fetchActivity(env: StatsEnv, now = new Date(), f: Fetch = 
         .map((r) => ({ at: r.at, ms: Math.round(r.ms) }));
       return { typical: Math.round(typical), slow: Math.round(slow), slowLabel: label, hours };
     }),
+    safe('pages', async () => (await counted(QUERIES.pages, 'requestPath')).slice(0, 6).map((r) => ({ path: r.name || '/', views: r.views }))),
+    safe('devices', async () => (await counted(QUERIES.devices, 'deviceType')).filter((r) => r.name)),
+    safe('browsers', async () => (await counted(QUERIES.browsers, 'userAgentBrowser')).filter((r) => r.name).slice(0, 6)),
+    safe('referrers', async () =>
+      (await counted(QUERIES.referrers, 'refererHost'))
+        // Moving between this site's own pages isn't "coming from" anywhere.
+        .filter((r) => !/(^|\.)rakibul-portfolio\.pages\.dev$/.test(r.name))
+        .slice(0, 6)
+        .map((r) => ({ host: r.name, views: r.views })),
+    ),
   ]);
 
   const share = (good?: number, total?: number) => (good != null && total ? good / total : null);
@@ -223,6 +263,10 @@ export async function fetchActivity(env: StatsEnv, now = new Date(), f: Fetch = 
     world,
     hourly,
     response,
+    pages,
+    devices,
+    browsers,
+    referrers,
     errors,
   };
 }

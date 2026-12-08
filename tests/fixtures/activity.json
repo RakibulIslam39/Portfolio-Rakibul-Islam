@@ -290,5 +290,77 @@
         "ms": 86
       }
     ]
-  }
+  },
+  "pages": [
+    {
+      "path": "/",
+      "views": 220
+    },
+    {
+      "path": "/projects/flexorder-e2e/",
+      "views": 96
+    },
+    {
+      "path": "/about/",
+      "views": 81
+    },
+    {
+      "path": "/cv/",
+      "views": 40
+    },
+    {
+      "path": "/activity",
+      "views": 22
+    }
+  ],
+  "devices": [
+    {
+      "name": "desktop",
+      "views": 380
+    },
+    {
+      "name": "mobile",
+      "views": 205
+    },
+    {
+      "name": "tablet",
+      "views": 12
+    }
+  ],
+  "browsers": [
+    {
+      "name": "Chrome",
+      "views": 402
+    },
+    {
+      "name": "Safari",
+      "views": 120
+    },
+    {
+      "name": "Edge",
+      "views": 40
+    },
+    {
+      "name": "Firefox",
+      "views": 25
+    }
+  ],
+  "referrers": [
+    {
+      "host": "",
+      "views": 300
+    },
+    {
+      "host": "www.google.com",
+      "views": 120
+    },
+    {
+      "host": "www.linkedin.com",
+      "views": 64
+    },
+    {
+      "host": "github.com",
+      "views": 30
+    }
+  ]
 }

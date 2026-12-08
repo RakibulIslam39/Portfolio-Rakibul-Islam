@@ -21,6 +21,10 @@ interface Activity {
   world: Array<{ country: string; seconds: number; loads: number }> | null;
   hourly?: Array<{ at: string; visits: number }> | null;
   response?: { typical: number; slow: number; slowLabel: string; hours: Array<{ at: string; ms: number }> } | null;
+  pages?: Array<{ path: string; views: number }> | null;
+  devices?: Array<{ name: string; views: number }> | null;
+  browsers?: Array<{ name: string; views: number }> | null;
+  referrers?: Array<{ host: string; views: number }> | null;
 }
 interface Build {
   commit: string | null;
@@ -117,14 +121,102 @@ function renderHours(root: HTMLElement, hours: NonNullable<Activity['hourly']>) 
     const bar = bars[i];
     if (!bar) return;
     bar.style.setProperty('--h', `${Math.max(6, (h.visits / max) * 100)}%`);
-    bar.title = `${h.visits} visit${h.visits === 1 ? '' : 's'}, ${new Date(h.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+    bar.title = `${h.visits} page view${h.visits === 1 ? '' : 's'}, ${new Date(h.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
   });
   const total = hours.reduce((n, h) => n + h.visits, 0);
   const busiest = hours.reduce((b, h) => (h.visits > b.visits ? h : b), hours[0]!);
   box.setAttribute(
     'aria-label',
-    `Visits per hour over the last 24 hours: ${total} in all, the busiest hour had ${busiest.visits}`,
+    `Page views per hour over the last 24 hours: ${total} in all, the busiest hour had ${busiest.visits}`,
   );
+}
+
+/** One row of a ranked list: a label (with an optional badge and note), a bar and a count. */
+function rankRow(label: string, value: number, max: number, opts: { badge?: string; note?: string } = {}) {
+  const li = document.createElement('li');
+  const name = document.createElement('span');
+  if (opts.badge) {
+    const b = document.createElement('span');
+    b.className = 'ac-badge';
+    b.setAttribute('aria-hidden', 'true');
+    b.textContent = opts.badge;
+    name.append(b);
+  }
+  const text = document.createElement('span');
+  text.textContent = label;
+  if (opts.note) {
+    const small = document.createElement('small');
+    small.textContent = opts.note;
+    text.append(small);
+  }
+  name.append(text);
+  const track = document.createElement('i');
+  const bar = document.createElement('b');
+  bar.style.width = `${Math.max(4, (value / Math.max(1, max)) * 100)}%`;
+  track.append(bar);
+  const n = document.createElement('em');
+  n.textContent = fmt.format(value);
+  li.append(name, track, n);
+  return li;
+}
+
+/** Phones or computers: the device split as one bar, then the top browsers. */
+function renderDevices(root: HTMLElement, devices: NonNullable<Activity['devices']>, browsers: Activity['browsers']) {
+  const card = $(root, '[data-devices]');
+  if (!card || !devices.length) return;
+  const total = devices.reduce((n, d) => n + d.views, 0);
+  const label = (n: string) => ({ desktop: 'Computers', mobile: 'Phones', tablet: 'Tablets' })[n.toLowerCase()] ?? n;
+  const top = devices.slice(0, 3);
+  const parts = Array.from($(card, '[data-split]')!.children) as HTMLElement[];
+  parts.forEach((el, i) => el.style.setProperty('--w', String(top[i]?.views ?? 0)));
+  const pct = (v: number) => `${Math.round((v / total) * 100)}%`;
+  $(card, '[data-legend]')!.replaceChildren(
+    ...top.map((d) => {
+      const li = document.createElement('li');
+      const dot = document.createElement('i');
+      const b = document.createElement('strong');
+      b.textContent = pct(d.views);
+      li.append(dot, b, ` ${label(d.name)}`);
+      return li;
+    }),
+  );
+  $(card, '[data-split]')!.setAttribute('aria-label', `Page views this week: ${top.map((d) => `${pct(d.views)} ${label(d.name)}`).join(', ')}`);
+  const list = browsers ?? [];
+  const most = Math.max(1, ...list.map((b) => b.views));
+  $(card, '[data-browsers]')!.replaceChildren(...list.slice(0, 6).map((b) => rankRow(b.name, b.views, most)));
+  $(card, '[data-empty]')!.hidden = true;
+}
+
+/** Most read: this week's top pages, named by their title. */
+function renderPages(root: HTMLElement, pages: NonNullable<Activity['pages']>) {
+  const card = $(root, '[data-pages]');
+  if (!card || !pages.length) return;
+  let titles: Record<string, string> = {};
+  try {
+    titles = JSON.parse(card.dataset.titles ?? '{}') as Record<string, string>;
+  } catch {
+    /* fall back to the paths */
+  }
+  const norm = (p: string) => (p.endsWith('/') ? p : `${p}/`);
+  const most = Math.max(...pages.map((p) => p.views));
+  $(card, '[data-rank]')!.replaceChildren(...pages.slice(0, 6).map((p, i) => rankRow(titles[norm(p.path)] ?? p.path, p.views, most, { badge: String(i + 1), note: norm(p.path) })));
+  $(card, '[data-empty]')!.hidden = true;
+}
+
+/** Where readers come from: referring sites, and typed-in or bookmarked visits. */
+function renderReferrers(root: HTMLElement, refs: NonNullable<Activity['referrers']>) {
+  const card = $(root, '[data-refs]');
+  if (!card || !refs.length) return;
+  const most = Math.max(...refs.map((r) => r.views));
+  const nice = (h: string) => h.replace(/^www\./, '');
+  $(card, '[data-rank]')!.replaceChildren(
+    ...refs.map((r) =>
+      r.host
+        ? rankRow(nice(r.host), r.views, most, { badge: nice(r.host)[0]!.toUpperCase() })
+        : rankRow('Direct', r.views, most, { badge: '↗', note: 'Typed in, bookmarked or shared in an app' }),
+    ),
+  );
+  $(card, '[data-empty]')!.hidden = true;
 }
 
 /** Response time · 24 hours: a smooth line of the typical (median) time per hour. */
@@ -411,6 +503,9 @@ export function initActivity(): void {
     renderLive(root, a);
     if (a.vitals) renderVitals(root, a.vitals);
     if (a.response) renderResponse(root, a.response);
+    if (a.devices) renderDevices(root, a.devices, a.browsers ?? null);
+    if (a.pages) renderPages(root, a.pages);
+    if (a.referrers) renderReferrers(root, a.referrers);
     const geo = await geoP;
     if (a.world) renderWorld(root, a.world, geo);
     return { a, geo };

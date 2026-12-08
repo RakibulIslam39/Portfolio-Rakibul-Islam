@@ -103,3 +103,19 @@ test('Live shows visits per hour, and the response time card draws the last 24 h
   await expect(page.locator('[data-region]').first()).toHaveAttribute('data-region', 'AS');
   await expect(page.locator('[data-region]').last()).toContainText('–');
 });
+
+test('who reads: devices and browsers, the most-read pages, and where readers come from', async ({ page }) => {
+  await page.route('**/api/activity', (r) => r.fulfill({ json: fixture }));
+  await page.goto('/activity/');
+  const devices = page.locator('[data-devices]');
+  await expect(devices.locator('[data-legend]')).toContainText('64% Computers');
+  await expect(devices.locator('[data-browsers] li').first()).toContainText('Chrome');
+  const pages = page.locator('[data-pages]');
+  await expect(pages.locator('[data-rank] li').nth(1)).toContainText('FlexOrder E2E Automation');
+  await expect(pages.locator('[data-rank] li').nth(4)).toContainText('Activity');
+  const refs = page.locator('[data-refs]');
+  await expect(refs.locator('[data-rank] li').first()).toContainText('Direct');
+  await expect(refs.locator('[data-rank] li').nth(1)).toContainText('google.com');
+  await expect(page.locator('[data-devices] [data-empty]')).toBeHidden();
+});
+

@@ -176,7 +176,10 @@ test.describe('activity', () => {
       if (q.includes('requestTimeP95')) return new Response(JSON.stringify({ errors: [{ message: 'unknown field requestTimeP95' }] }), { headers: { 'content-type': 'application/json' } });
       if (q.includes('requestTimeP90')) return reply({ rows: [{ quantiles: { requestTimeP50: 96_000, requestTimeP90: 420_000 } }] });
       if (q.includes('datetimeHour') && q.includes('requestTimeP50')) return reply({ rows: [{ count: 3, dimensions: { datetimeHour: '2026-11-21T15:00:00Z' }, quantiles: { requestTimeP50: 88_000 } }, { count: 2, dimensions: { datetimeHour: '2026-11-21T14:00:00Z' }, quantiles: { requestTimeP50: 120_000 } }] });
-      if (q.includes('datetimeHour')) return reply({ rows: [{ sum: { visits: 4 }, dimensions: { datetimeHour: '2026-11-21T15:00:00Z' } }] });
+      if (q.includes('datetimeHour')) return reply({ rows: [{ count: 4, dimensions: { datetimeHour: '2026-11-21T15:00:00Z' } }] });
+      if (q.includes('refererHost'))
+        return reply({ rows: [{ count: 9, dimensions: { refererHost: '' } }, { count: 5, dimensions: { refererHost: 'rakibul-portfolio.pages.dev' } }, { count: 3, dimensions: { refererHost: 'www.linkedin.com' } }] });
+      if (q.includes('deviceType')) return reply({ rows: [{ count: 2, dimensions: { deviceType: 'mobile' } }, { count: 6, dimensions: { deviceType: 'desktop' } }] });
       return reply({ rows: [{ sum: { visits: 2 } }] });
     }) as unknown as typeof fetch;
     const a = await fetchActivity(env, now, f);
@@ -200,6 +203,15 @@ test.describe('activity', () => {
         { at: '2026-11-21T15:00:00.000Z', ms: 88 },
       ],
     });
+    // Most first; moving between this site's own pages isn't counted as "coming from" anywhere.
+    expect(a.devices).toEqual([
+      { name: 'desktop', views: 6 },
+      { name: 'mobile', views: 2 },
+    ]);
+    expect(a.referrers).toEqual([
+      { host: '', views: 9 },
+      { host: 'www.linkedin.com', views: 3 },
+    ]);
     expect(a.errors).toEqual({ shares: 'unknown field lcpGood' });
   });
 

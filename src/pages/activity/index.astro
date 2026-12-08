@@ -1,6 +1,21 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import qa from '../../data/qa-report.json';
+import { getCollection } from 'astro:content';
+
+// Page titles for "Most read", by path.
+const titles: Record<string, string> = {
+  '/': 'Home',
+  '/about/': 'About',
+  '/projects/': 'Projects',
+  '/writing/': 'Blog',
+  '/certificates/': 'Certificates',
+  '/cv/': 'CV',
+  '/qa/': 'QA report',
+  '/activity/': 'Activity',
+  '/gallery/': 'Gallery',
+};
+for (const p of await getCollection('projects')) titles[`/projects/${p.id}/`] = p.data.title;
 
 // Lighthouse scores for the homepage, from the QA report CI writes on every push.
 const home = qa.lighthouse.find((l) => l.path === '/') ?? qa.lighthouse[0];
@@ -61,10 +76,10 @@ const CONTINENTS = [
           <div><dt>This week</dt><dd><span class="sk" data-total="week">–</span> <em data-change="week"></em></dd></div>
         </dl>
         <figure class="ac-hours">
-          <div class="ac-hours__bars" data-hours role="img" aria-label="Visits per hour, last 24 hours">
+          <div class="ac-hours__bars" data-hours role="img" aria-label="Page views per hour, last 24 hours">
             {Array.from({ length: 24 }, () => <i></i>)}
           </div>
-          <figcaption><span>24 hours ago</span><span>Visits per hour</span><span>Now</span></figcaption>
+          <figcaption><span>24 hours ago</span><span>Page views per hour</span><span>Now</span></figcaption>
         </figure>
         <ol class="ac-feed" data-feed aria-label="Latest visits"></ol>
         <canvas class="ac-globe" data-globe width="720" height="720" aria-hidden="true"></canvas>
@@ -149,6 +164,26 @@ const CONTINENTS = [
         <div class="ac-resp__dots" data-resp-dots aria-hidden="true"></div>
         </div>
         <p class="ac-foot">How long the server takes to start answering once a browser asks for a page, per hour, from real visits.</p>
+      </section>
+
+      <section class="tile surface ac-devices" aria-labelledby="ac-devices-h" data-devices>
+        <h2 id="ac-devices-h" class="ac-label">Phones or computers · this week</h2>
+        <div class="ac-split" data-split role="img" aria-label="Page views by device this week"><span class="ac-split__a"></span><span class="ac-split__b"></span><span class="ac-split__c"></span></div>
+        <ul class="ac-legend" data-legend></ul>
+        <ul class="ac-bars2" data-browsers aria-label="Page views by browser this week"></ul>
+        <p class="ac-empty" data-empty>Fills in as readers arrive.</p>
+      </section>
+
+      <section class="tile surface ac-pages" aria-labelledby="ac-pages-h" data-pages data-titles={JSON.stringify(titles)}>
+        <h2 id="ac-pages-h" class="ac-label">Most read · this week</h2>
+        <ol class="ac-rank" data-rank></ol>
+        <p class="ac-empty" data-empty>Fills in as readers arrive.</p>
+      </section>
+
+      <section class="tile surface ac-refs" aria-labelledby="ac-refs-h" data-refs>
+        <h2 id="ac-refs-h" class="ac-label">Where readers come from · this week</h2>
+        <ol class="ac-rank" data-rank></ol>
+        <p class="ac-empty" data-empty>Fills in as readers arrive.</p>
       </section>
 
       <section class="tile surface ac-world" aria-labelledby="ac-world-h">
@@ -241,8 +276,11 @@ const CONTINENTS = [
   .ac-report {
     grid-column: span 3;
   }
+  .ac-devices,
+  .ac-pages,
+  .ac-refs,
   .ac-world {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
   .ac-built {
     grid-column: 1 / -1;
@@ -715,6 +753,145 @@ const CONTINENTS = [
     font-variant-numeric: tabular-nums;
   }
 
+  /* Phones or computers: one split bar, a legend, then browsers two by two (like samdickie.me's robots). */
+  .ac-split {
+    display: flex;
+    gap: 4px;
+    height: 14px;
+    margin: 4px 0 12px;
+  }
+  .ac-split span {
+    flex: var(--w, 0) 1 0;
+    min-width: 0;
+    border-radius: 7px;
+    transition: flex-grow 0.8s var(--ease-arrive);
+  }
+  .ac-split__a,
+  .ac-legend :global(li:nth-child(1) i) {
+    background: var(--pass);
+  }
+  .ac-split__b,
+  .ac-legend :global(li:nth-child(2) i) {
+    background: #a970ff;
+  }
+  .ac-split__c,
+  .ac-legend :global(li:nth-child(3) i) {
+    background: #ffa400;
+  }
+  .ac-legend {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin: 0 0 18px;
+    padding: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .ac-legend :global(li) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ac-legend :global(i) {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .ac-legend :global(strong) {
+    color: var(--text);
+  }
+  .ac-bars2 {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 24px;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+  }
+  .ac-bars2 :global(li),
+  .ac-rank :global(li) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(40px, 1.2fr) auto;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+  }
+  .ac-bars2 :global(i),
+  .ac-rank :global(i) {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--card);
+    overflow: hidden;
+  }
+  .ac-bars2 :global(b),
+  .ac-rank :global(b) {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: #a970ff;
+  }
+  .ac-bars2 :global(em),
+  .ac-rank :global(em) {
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    text-align: right;
+  }
+  /* Most read and Where readers come from: ranked rows with a bar. */
+  .ac-rank {
+    list-style: none;
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    font-size: 13.5px;
+  }
+  .ac-rank :global(li) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) auto;
+  }
+  .ac-rank :global(span) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .ac-rank :global(span > :last-child) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ac-rank :global(small) {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .ac-rank :global(.ac-badge) {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--card);
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .ac-pages .ac-rank :global(b) {
+    background: var(--pass);
+  }
+  .ac-refs .ac-rank :global(b) {
+    background: var(--accent);
+  }
+  .ac-empty {
+    margin: auto 0 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
   /* How it's built */
   .ac-built {
     min-height: 0;
@@ -788,6 +965,9 @@ const CONTINENTS = [
     }
     .ac-live,
     .ac-report,
+    .ac-devices,
+    .ac-pages,
+    .ac-refs,
     .ac-world {
       grid-column: 1 / -1;
     }
