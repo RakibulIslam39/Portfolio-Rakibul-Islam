@@ -114,3 +114,15 @@ test('the hero ticker names real numbers and moves on to the next one', async ({
   const first = await ticker.locator('.ticker__item.is-on').textContent();
   await expect.poll(async () => ticker.locator('.ticker__item.is-on').textContent(), { timeout: 6000 }).not.toBe(first);
 });
+
+test('the live CI item joins the ticker in the same place, not on a line of its own', async ({ page }) => {
+  await page.route('**/api/ci', (r) =>
+    r.fulfill({ json: { status: 'passing', title: 'x', commit: 'abc1234', url: 'https://github.com', startedAt: new Date().toISOString(), durationSeconds: 200, runNumber: 70 } }),
+  );
+  await page.goto('/');
+  const items = page.locator('.ticker__item');
+  await expect(items.last()).toContainText('CI #70 passed');
+  // Same grid cell: same layout position (offsetTop ignores the slide-in transform).
+  const tops = await items.evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetTop));
+  expect(new Set(tops).size).toBe(1);
+});

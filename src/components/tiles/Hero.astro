@@ -124,7 +124,8 @@ const ticks = [
     min-width: 0;
     overflow: hidden;
   }
-  .ticker__item {
+  /* :global so the CI item the script adds later gets the same styles (scoped styles skip script-made elements). */
+  .ticker__track :global(.ticker__item) {
     grid-area: 1 / 1;
     white-space: nowrap;
     overflow: hidden;
@@ -133,11 +134,11 @@ const ticks = [
     transform: translateY(8px);
     transition: opacity 0.25s var(--ease-arrive), transform 0.35s var(--ease-arrive);
   }
-  .ticker__item.is-on {
+  .ticker__track :global(.ticker__item.is-on) {
     opacity: 1;
     transform: none;
   }
-  .ticker__item.is-off {
+  .ticker__track :global(.ticker__item.is-off) {
     transform: translateY(-8px);
   }
   .ticker__go {
