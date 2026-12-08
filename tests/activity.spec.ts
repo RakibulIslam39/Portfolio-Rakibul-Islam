@@ -97,7 +97,7 @@ test('Live shows visits per hour, and the response time card draws the last 24 h
   const resp = page.locator('[data-resp]');
   await expect(resp.locator('[data-resp-typical]')).toHaveText('96');
   await expect(resp.locator('[data-resp-slow]')).toHaveText('420 ms');
-  await expect(resp.locator('[data-resp-line]')).toHaveAttribute('d', /^M0\.0 /);
+  await expect(resp.locator('[data-resp-line]')).toHaveAttribute('d', /^M\d+\.\d /);
   await expect(resp.locator('[data-resp-dots] span')).toHaveCount(24);
   // Around the world lists the fastest continent first.
   await expect(page.locator('[data-region]').first()).toHaveAttribute('data-region', 'AS');
@@ -117,5 +117,16 @@ test('who reads: devices and browsers, the most-read pages, and where readers co
   await expect(refs.locator('[data-rank] li').first()).toContainText('Direct');
   await expect(refs.locator('[data-rank] li').nth(1)).toContainText('google.com');
   await expect(page.locator('[data-devices] [data-empty]')).toBeHidden();
+});
+
+test('long browser names are shortened, never drawn over their bar', async ({ page }) => {
+  const json = { ...fixture, browsers: [{ name: 'Chrome', views: 43 }, { name: 'ChromeDerivative', views: 1 }] };
+  await page.route('**/api/activity', (r) => r.fulfill({ json }));
+  await page.goto('/activity/');
+  const row = page.locator('[data-browsers] li').nth(1);
+  await expect(row).toContainText('Chromium');
+  const label = await row.locator(':scope > span').boundingBox();
+  const bar = await row.locator('i').boundingBox();
+  expect(label!.x + label!.width).toBeLessThanOrEqual(bar!.x);
 });
 

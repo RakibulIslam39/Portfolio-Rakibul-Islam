@@ -181,7 +181,11 @@ function renderDevices(root: HTMLElement, devices: NonNullable<Activity['devices
     }),
   );
   $(card, '[data-split]')!.setAttribute('aria-label', `Page views this week: ${top.map((d) => `${pct(d.views)} ${label(d.name)}`).join(', ')}`);
-  const list = browsers ?? [];
+  // Cloudflare's names, as people say them: "ChromeDerivative" is Brave, Opera, Arc and the like.
+  const browserName = (n: string) =>
+    ({ ChromeDerivative: 'Chromium', MobileSafari: 'Safari (iPhone)', SamsungBrowser: 'Samsung Internet', EdgeChromium: 'Edge' })[n] ??
+    n.replace(/([a-z])([A-Z])/g, '$1 $2');
+  const list = (browsers ?? []).map((b) => ({ ...b, name: browserName(b.name) }));
   const most = Math.max(1, ...list.map((b) => b.views));
   $(card, '[data-browsers]')!.replaceChildren(...list.slice(0, 6).map((b) => rankRow(b.name, b.views, most)));
   $(card, '[data-empty]')!.hidden = true;
@@ -220,22 +224,25 @@ function renderReferrers(root: HTMLElement, refs: NonNullable<Activity['referrer
 }
 
 /** Response time · 24 hours: a smooth line of the typical (median) time per hour. */
-function renderResponse(root: HTMLElement, r: NonNullable<Activity['response']>) {
+function renderResponse(root: HTMLElement, r: NonNullable<Activity['response']>, now: string) {
   const card = $(root, '[data-resp]');
   if (!card) return;
   $(card, '[data-resp-typical]')!.textContent = fmt.format(r.typical);
   $(card, '[data-resp-slow]')!.textContent = `${fmt.format(r.slow)} ms`;
   $(card, '[data-resp-slow-label]')!.textContent = r.slowLabel;
   const pts = r.hours;
-  if (pts.length < 2) return;
+  if (pts.length < 1) return;
   const W = 600;
   const H = 160;
   const pad = 10;
-  const max = Math.max(...pts.map((p) => p.ms));
-  const min = Math.min(...pts.map((p) => p.ms));
-  const t0 = Date.parse(pts[0]!.at);
-  const span = Math.max(1, Date.parse(pts.at(-1)!.at) - t0);
-  const xy = pts.map((p) => [((Date.parse(p.at) - t0) / span) * W, pad + (1 - (p.ms - min) / Math.max(1, max - min)) * (H - pad * 2)] as const);
+  const max = Math.max(...pts.map((p) => p.ms)) * 1.15;
+  // From zero, so a small change looks small.
+  const min = 0;
+  // Place each hour on the full 24-hour window, so a quiet night shows as a gap in time, not a stretch.
+  const end = Date.parse(now) || Date.now();
+  const t0 = end - 864e5;
+  const span = 864e5;
+  const xy = pts.map((p) => [Math.min(W, Math.max(0, ((Date.parse(p.at) + 18e5 - t0) / span) * W)), pad + (1 - (p.ms - min) / Math.max(1, max - min)) * (H - pad * 2)] as const);
   // Catmull-Rom to Bézier, for a smooth line through every point.
   let d = `M${xy[0]![0].toFixed(1)} ${xy[0]![1].toFixed(1)}`;
   for (let i = 0; i < xy.length - 1; i++) {
@@ -248,7 +255,9 @@ function renderResponse(root: HTMLElement, r: NonNullable<Activity['response']>)
     d += ` C${c1[0]!.toFixed(1)} ${c1[1]!.toFixed(1)} ${c2[0]!.toFixed(1)} ${c2[1]!.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
   }
   $(card, '[data-resp-line]')!.setAttribute('d', d);
-  $(card, '[data-resp-area]')!.setAttribute('d', `${d} L${W} ${H} L0 ${H} Z`);
+  const [x0] = xy[0]!;
+  const [x1] = xy.at(-1)!;
+  $(card, '[data-resp-area]')!.setAttribute('d', `${d} L${x1.toFixed(1)} ${H} L${x0.toFixed(1)} ${H} Z`);
   // Dots sit in HTML over the stretched SVG, so they stay round at any width.
   const dots = $(card, '[data-resp-dots]')!;
   const chart = $(card, '[data-resp-chart]')!;
@@ -263,7 +272,7 @@ function renderResponse(root: HTMLElement, r: NonNullable<Activity['response']>)
   );
   chart.setAttribute(
     'aria-label',
-    `Typical response time per hour over the last 24 hours, from ${fmt.format(min)} to ${fmt.format(max)} ms; ${fmt.format(r.typical)} ms overall`,
+    `Typical response time per hour over the last 24 hours, from ${fmt.format(Math.min(...pts.map((p) => p.ms)))} to ${fmt.format(Math.max(...pts.map((p) => p.ms)))} ms; ${fmt.format(r.typical)} ms overall`,
   );
 }
 
@@ -502,7 +511,7 @@ export function initActivity(): void {
     if (!a) return null;
     renderLive(root, a);
     if (a.vitals) renderVitals(root, a.vitals);
-    if (a.response) renderResponse(root, a.response);
+    if (a.response) renderResponse(root, a.response, a.now);
     if (a.devices) renderDevices(root, a.devices, a.browsers ?? null);
     if (a.pages) renderPages(root, a.pages);
     if (a.referrers) renderReferrers(root, a.referrers);
